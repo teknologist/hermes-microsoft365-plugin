@@ -7,7 +7,7 @@ name = "hermes-microsoft365-plugin"
 version = "0.1.0a4"
 description = "Pre-release native Hermes plugin for bounded Microsoft 365 Graph operations"
 readme = "README.md"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11,<3.15"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{name = "Fabio Motta"}]

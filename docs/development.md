@@ -2,7 +2,7 @@
 
 ## Setup
 
-Use Python 3.13 (packaging permits >=3.11,<3.14), `uv`, and a compatible Hermes source checkout. The plugin uses Hermes APIs but does not vendor or automatically install Hermes core.
+Use Python 3.13 or 3.14 (packaging permits >=3.11,<3.15), `uv`, and a compatible Hermes source checkout. The plugin uses Hermes APIs but does not vendor or automatically install Hermes core.
 
 From the repository root:
 
@@ -61,4 +61,11 @@ Use synthetic generated SDK models and strict transport doubles. Assert independ
 
 Read exact pins from `pyproject.toml`, `plugin.yaml` and `uv.lock`; align CI assertions when changing pins. The next host dependency rebuild may reject pins even if an existing process imports cached packages successfully. Repair only a proven conflict, sync and rerun tests.
 
-A Python 3.14 Hermes bootstrap test is not proof that this package's Python <3.14 packaging permits installation there. Record interpreter, imported plugin path and SDK versions. Separate source tests, host admission, configured dispatch, installed state and tenant verification.
+CI tests the original Hermes 0.21.3 contract and native Hermes 0.23.4 on Python 3.14. To rerun the native smoke, point `host` at a disposable Hermes 0.23.4 source checkout:
+
+```sh
+(cd "$host" && HERMES_HOME="$(mktemp -d)" python3.14 -m pm.build_env --source . --out .venv)
+"$host/.venv/bin/python" scripts/native_hermes_smoke.py "$host"
+```
+
+The smoke enables a copied plugin in a temporary profile, checks configured dispatch and mailbox refusal, and does not use tenant credentials. Wheel installation is a separate packaging check. Record the interpreter, imported plugin path and SDK versions. Separate source tests, host admission, configured dispatch, installed state and tenant verification.

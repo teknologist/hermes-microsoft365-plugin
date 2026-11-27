@@ -14,8 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The project declares >=3.11,<3.14. Keep this matrix to supported,
-        # secret-free environments; Hermes is not tested on macOS here.
+        # Preserve the original Hermes host contract on Python 3.11–3.13.
+        # The native Hermes 0.23.4 / Python 3.14 job runs separately.
         python-version: ["3.11", "3.12", "3.13"]
     steps:
       - name: Check out source
@@ -118,22 +118,56 @@ jobs:
       - name: Diff hygiene
         run: git diff --check
 
-  # Stable required check for branch protection. The matrix job names above are
-  # version-dependent (test (3.11), test (3.12), ...), so the protection rule
-  # pins this single gate instead. It runs even when the matrix is skipped or
-  # cancelled and fails unless every matrix job succeeded.
+  native-hermes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out Hermes 0.23.4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NousResearch/hermes-agent
+          ref: 8fc0374447313e276f6b9a2764bfc750190c966a # pragma: allowlist secret
+          fetch-tags: true # Source builds resolve the host version from its release tag.
+          path: _upstream/hermes-agent
+          persist-credentials: false
+      - name: Set up Python 3.14
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.14"
+      - name: Test and install the wheel on Python 3.14
+        run: |
+          python -m pip install --disable-pip-version-check "uv==0.9.18"
+          uv sync --frozen --extra test --python 3.14
+          HERMES_SOURCE="$PWD/_upstream/hermes-agent" make check build
+          python scripts/release_smoke.py dist/*.whl
+      - name: Build native host and exercise plugin admission and dispatch
+        run: |
+          source="$PWD/_upstream/hermes-agent"
+          (
+            cd "$source"
+            HERMES_HOME="$RUNNER_TEMP/hermes-build" python -m pm.build_env --source . --out .venv
+          )
+          "$source/.venv/bin/python" scripts/native_hermes_smoke.py "$source"
+
+  # Stable required check for branch protection, even if a dependency job is
+  # skipped or cancelled.
   ci-gate:
-    needs: test
+    needs: [test, native-hermes]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require the full CI matrix to pass
+      - name: Require both host contracts to pass
         run: |
-          result="${{ needs.test.result }}"
-          if [ "$result" = "success" ]; then
-            echo "ci-gate: matrix passed"
+          legacy="${{ needs.test.result }}"
+          native="${{ needs.native-hermes.result }}"
+          if [ "$legacy" = "success" ] && [ "$native" = "success" ]; then
+            echo "ci-gate: both host contracts passed"
           else
-            echo "::error::ci-gate: matrix result was '$result' (expected success)"
+            echo "::error::ci-gate: legacy='$legacy', native='$native' (expected success)"
             exit 1
           fi
