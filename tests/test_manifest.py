@@ -6,6 +6,7 @@ from urllib.parse import unquote, urlparse
 
 import pytest
 import yaml
+from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
 MANIFEST_DISTRIBUTION = "hermes-microsoft365-plugin"
@@ -31,6 +32,11 @@ def _installed_distribution_is_this_checkout(distribution: md.Distribution) -> b
     except (KeyError, TypeError, ValueError):
         return False
     return source_path == Path.cwd().resolve()
+
+
+def test_host_version_allows_hermes_1_0_7():
+    manifest = yaml.safe_load(Path("microsoft365/plugin.yaml").read_text(encoding="utf-8"))
+    assert Version("1.0.7") in SpecifierSet(manifest["requires_hermes"])
 
 
 def test_manifest_is_standalone_complete_and_secret_safe():

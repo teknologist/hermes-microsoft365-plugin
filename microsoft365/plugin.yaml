@@ -7,7 +7,7 @@ author: Fabio Motta
 kind: standalone
 license: MIT
 homepage: https://github.com/fabiomotta0311/hermes-microsoft365-plugin
-requires_hermes: ">=0.21.3,<0.24"
+requires_hermes: ">=0.21.3"
 tags: [microsoft365, graph, outlook, onedrive, sharepoint, calendar, teams, todo, planner]
 python_dependencies:
   - "msgraph-sdk==1.64.0"
